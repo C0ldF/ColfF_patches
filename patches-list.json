@@ -28,6 +28,33 @@
         }
       ],
       "options": []
+    },
+    {
+      "name": "Unlock Premium",
+      "description": "Unlocks premium subscription (Afya Whitebook).",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.medprescricao",
+          "name": "Afya Whitebook",
+          "description": null,
+          "apkFileType": "APKS",
+          "appIconColor": "#FFC853",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "26.11.0",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
     }
   ]
 }

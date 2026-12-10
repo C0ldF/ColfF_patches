@@ -3,5 +3,6 @@
   "description": "ColfF Patches",
   "download_url": "https://github.com/C0ldF/ColfF_patches/releases/download/v1.0.0/patches-1.0.0.mpp",
   "signature_download_url": "",
-  "version": "1.0.0"
+  "version": "1.0.0",
+  "public_key": "WVloYkCjWCqMFtH9QhTmrpbUmDVSfTmxrF+AbVoVoYE="
 }

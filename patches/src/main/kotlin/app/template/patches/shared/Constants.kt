@@ -6,6 +6,16 @@ import app.morphe.patcher.patch.Compatibility
 import app.morphe.patcher.patch.SupportedAbi
 
 object Constants {
+    val STICKERLY_COMPATIBILITY = Compatibility(
+        name = "Sticker.ly",
+        packageName = "com.snowcorp.stickerly.android",
+        apkFileType = ApkFileType.XAPK,
+        appIconColor = 0xFFC853.toInt(),
+        targets = listOf(
+            AppTarget(version = "3.43.0")
+        )
+    )
+
     val COMPATIBILITY_EXAMPLE = Compatibility(
         name = "XYZ app", // App name as it appears in the Android launcher.
         packageName = "com.example.app",

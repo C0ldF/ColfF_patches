@@ -85,12 +85,6 @@ private val StartPaywallActivityFingerprint = pairIpFingerprint(
     listOf(AccessFlags.PRIVATE),
 )
 
-private val StartupLauncherFingerprint = pairIpFingerprint(
-    "Lcom/pairip/StartupLauncher;", "launch", "V",
-    emptyList(),
-    listOf(AccessFlags.PUBLIC, AccessFlags.STATIC, AccessFlags.DECLARED_SYNCHRONIZED),
-)
-
 private val LicenseClientClinitFingerprint = pairIpFingerprint(
     LIC_CLIENT, "<clinit>", "V",
     emptyList(),
@@ -107,10 +101,8 @@ val medPrescricaoBypassPlayStoreCheckPatch = bytecodePatch(
     compatibleWith(MEDPRESCRICAO_COMPATIBILITY)
 
     execute {
-        // 0) Programa VM de startup do PairIP: neutraliza a checagem nativa
-        // (assinatura/instalador) que acontece antes do código Java.
-        StartupLauncherFingerprint.method.addInstructions(0, "return-void")
-
+        // NOTA: NÃO neutralizar StartupLauncher.launch()/VMRunner — o app
+        // depende da inicialização da VM (o no-op fazia o app nem abrir).
         // 0b) Spoof da fonte de instalação (camada DEX, adaptado de
         // rushiforai/morphe-patches, GPLv3): todo getter de instalador do
         // PackageManager/InstallSourceInfo passa a retornar "com.android.vending".

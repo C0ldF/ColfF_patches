@@ -85,6 +85,14 @@ private val StartPaywallActivityFingerprint = pairIpFingerprint(
     listOf(AccessFlags.PRIVATE),
 )
 
+private val PairIpAttachBaseContextFingerprint = Fingerprint(
+    definingClass = "Lcom/pairip/application/Application;",
+    name = "attachBaseContext",
+    returnType = "V",
+    parameters = listOf("Landroid/content/Context;"),
+    accessFlags = listOf(AccessFlags.PROTECTED),
+)
+
 private val LicenseClientClinitFingerprint = pairIpFingerprint(
     LIC_CLIENT, "<clinit>", "V",
     emptyList(),
@@ -100,7 +108,19 @@ val medPrescricaoBypassPlayStoreCheckPatch = bytecodePatch(
 ) {
     compatibleWith(MEDPRESCRICAO_COMPATIBILITY)
 
+    extendWith("extensions/extension.mpe")
+
     execute {
+        // 0a) Proxy binder do IPackageManager (extensão): intercepta TODAS as
+        // chamadas a PackageManager no processo — inclusive as feitas via JNI
+        // pelo programa VM do PairIP, que o spoof em DEX não alcança.
+        // Instalado como primeira instrução do attachBaseContext (invoke
+        // sem registradores: o método só tem 2 registradores).
+        PairIpAttachBaseContextFingerprint.method.addInstructions(
+            0,
+            "invoke-static {}, Lapp/template/extension/PairIpSpoofHelper;->init()V",
+        )
+
         // NOTA: NÃO neutralizar StartupLauncher.launch()/VMRunner — o app
         // depende da inicialização da VM (o no-op fazia o app nem abrir).
         // 0b) Spoof da fonte de instalação (camada DEX, adaptado de

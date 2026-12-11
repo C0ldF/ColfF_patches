@@ -2,9 +2,17 @@ package app.template.patches.medprescricao
 
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
+import app.morphe.patcher.extensions.InstructionExtensions.instructionsOrNull
+import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.patch.bytecodePatch
 import app.template.patches.shared.Constants.MEDPRESCRICAO_COMPATIBILITY
 import com.android.tools.smali.dexlib2.AccessFlags
+import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.iface.Method
+import com.android.tools.smali.dexlib2.iface.instruction.Instruction
+import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
+import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
 // Bypass da verificação de instalação pela Play Store (PairIP, 26.11.0).
 //
@@ -77,6 +85,12 @@ private val StartPaywallActivityFingerprint = pairIpFingerprint(
     listOf(AccessFlags.PRIVATE),
 )
 
+private val StartupLauncherFingerprint = pairIpFingerprint(
+    "Lcom/pairip/StartupLauncher;", "launch", "V",
+    emptyList(),
+    listOf(AccessFlags.PUBLIC, AccessFlags.STATIC, AccessFlags.DECLARED_SYNCHRONIZED),
+)
+
 private val LicenseClientClinitFingerprint = pairIpFingerprint(
     LIC_CLIENT, "<clinit>", "V",
     emptyList(),
@@ -93,6 +107,46 @@ val medPrescricaoBypassPlayStoreCheckPatch = bytecodePatch(
     compatibleWith(MEDPRESCRICAO_COMPATIBILITY)
 
     execute {
+        // 0) Programa VM de startup do PairIP: neutraliza a checagem nativa
+        // (assinatura/instalador) que acontece antes do código Java.
+        StartupLauncherFingerprint.method.addInstructions(0, "return-void")
+
+        // 0b) Spoof da fonte de instalação (camada DEX, adaptado de
+        // rushiforai/morphe-patches, GPLv3): todo getter de instalador do
+        // PackageManager/InstallSourceInfo passa a retornar "com.android.vending".
+        fun Instruction.installerGetter(): MethodReference? =
+            (this as? ReferenceInstruction)?.reference as? MethodReference
+
+        fun MethodReference.isInstallerGetter() =
+            (definingClass == "Landroid/content/pm/PackageManager;" &&
+                name == "getInstallerPackageName" &&
+                returnType == "Ljava/lang/String;") ||
+                (definingClass == "Landroid/content/pm/InstallSourceInfo;" &&
+                    name in setOf(
+                        "getInitiatingPackageName", "getInstallingPackageName",
+                        "getOriginatingPackageName", "getUpdateOwnerPackageName",
+                    ) && returnType == "Ljava/lang/String;")
+
+        fun Method.hasInstallerGetter() = instructionsOrNull?.any { insn ->
+            insn.opcode in setOf(Opcode.INVOKE_VIRTUAL, Opcode.INVOKE_VIRTUAL_RANGE) &&
+                insn.installerGetter()?.isInstallerGetter() == true
+        } == true
+
+        classDefForEach { classDef ->
+            if (classDef.methods.none { it.hasInstallerGetter() }) return@classDefForEach
+            mutableClassDefBy(classDef).methods.forEach { method ->
+                if (!method.hasInstallerGetter()) return@forEach
+                val instructions = method.instructionsOrNull?.toList() ?: return@forEach
+                instructions.forEachIndexed { index, instruction ->
+                    if (instruction.opcode !in setOf(Opcode.INVOKE_VIRTUAL, Opcode.INVOKE_VIRTUAL_RANGE)) return@forEachIndexed
+                    if (instruction.installerGetter()?.isInstallerGetter() != true) return@forEachIndexed
+                    val moveResult = instructions.getOrNull(index + 1) as? OneRegisterInstruction ?: return@forEachIndexed
+                    if (moveResult.opcode != Opcode.MOVE_RESULT_OBJECT) return@forEachIndexed
+                    method.replaceInstruction(index + 1, "const-string v${moveResult.registerA}, \"com.android.vending\"")
+                }
+            }
+        }
+
         // 1) Certificado: ignora a verificação de assinatura do próprio APK.
         VerifyIntegrityFingerprint.method.addInstructions(0, "return-void")
         VerifySignatureMatchesFingerprint.method.addInstructions(
